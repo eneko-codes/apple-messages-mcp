@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- CFBundleName is the label macOS shows in System Settings > Privacy & Security.
+	     Keep it identical to the binary name so both the Full Disk Access row and the
+	     Automation row are recognisable. -->
+	<key>CFBundleName</key>
+	<string>apple-messages-mcp</string>
+	<key>CFBundleIdentifier</key>
+	<string>codes.eneko.apple-messages-mcp</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+
+	<!-- The send path runs /usr/bin/shortcuts as a subprocess. This server sends no Apple
+	     event itself, but an automation consent prompt the subprocess raises may be
+	     attributed to this binary, and without this key it would be denied with no dialog.
+	     Key name verified against the tccd binary on macOS 26.5.
+
+	     Reading is NOT covered by anything here. ~/Library/Messages/chat.db is behind
+	     Full Disk Access, which has no usage-description key at all — it is granted by
+	     hand in System Settings and a process can only detect that it is missing. -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Lets Claude send a message by running your "Claude Send Message" shortcut. Sending can be set to ask every time, or turned off, in this extension's tool settings.</string>
+</dict>
+</plist>
