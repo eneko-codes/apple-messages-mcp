@@ -1,0 +1,90 @@
+{
+  "manifest_version": "0.3",
+  "name": "apple-messages-mcp",
+  "display_name": "Messages",
+  "version": "1.0.0",
+  "description": "Messages' accounts, participants and chats, sending to them, the history and its attachments",
+  "long_description": "A local MCP server written in Swift for Messages on this Mac, by two routes with different permissions.\n\nMessages' own scripting dictionary, through Apple events built in this server's own process: accounts, participants, chats and file transfers are listed with Messages' own property names, and messages_send sends one text or one file with Messages' send command to a participant or chat it already lists. Messages must be running; this server never launches it, and macOS asks once for permission to control it.\n\nThe history, a declared exception to native interfaces only: message text exists only in Messages' private database, ~/Library/Messages/chat.db, which has no public interface. Its schema is Apple's and can change in any macOS release. It is opened read-only and read through its write-ahead log. macOS gives access to that database only by hand, in System Settings → Privacy & Security → Files & Folders; there is no dialog. messages_export_attachments copies attachments from ~/Library/Messages/Attachments into ~/Downloads, never over a file.\n\nEvery result shows the name of a conversation, chat, participant, account or attachment beside its id. Sending needs expected_name, the recipient's name as Messages shows it, and confirm=true; it is refused, with nothing sent, when the name differs. It cannot be undone, and a file is sent only from ~/Downloads or from Messages' own attachment folder.\n\nEvery result is bounded. Lists come one page at a time, and each result says in its first lines what it left out and what to pass for the rest. A message's text is shown on one line of at most 160 characters. A search reads at most 20000 messages and, when it stops there, gives the to_date that goes on from the oldest one. A number outside its range is moved to the nearest allowed one and the result says so, and an argument a tool does not list is refused. A call that has not finished after 50 seconds is answered with an error; for a send, the message may still have gone out.\n\nEvery call is logged with the names of what it touched, never the text of a message, in ~/Library/Logs/codes.eneko.mcp/.\n\nPlug and play: there is nothing to configure, and the only control over what this server may do is each tool's own allow/ask/prohibit switch below.\n\nNot affiliated with or endorsed by Apple Inc.",
+  "author": {
+    "name": "eneko-codes",
+    "url": "https://github.com/eneko-codes"
+  },
+  "homepage": "https://github.com/eneko-codes/apple-messages-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eneko-codes/apple-messages-mcp"
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "keywords": [
+    "imessage",
+    "messages",
+    "sms",
+    "macos"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/apple-messages-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/apple-messages-mcp",
+      "args": [],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "messages_status",
+      "description": "Checks the two things this server needs: access to the Messages database, which macOS gives only by hand in System Settings, and Automation permission to control Messages. It reads no message text and sends no Apple event; the database is opened only to count its rows."
+    },
+    {
+      "name": "messages_list_accounts",
+      "description": "Lists Messages' accounts, the iMessage, SMS and RCS services this Mac can send through, by Apple events as Messages' scripting dictionary defines them. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number."
+    },
+    {
+      "name": "messages_list_participants",
+      "description": "Lists the participants Messages knows, the people and addresses a message can be sent to, by Apple events as Messages' scripting dictionary defines them. account_id keeps those of one account and chat_id those of one chat; give at most one. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number."
+    },
+    {
+      "name": "messages_list_chats",
+      "description": "Lists Messages' chats by Apple events as its scripting dictionary defines them; account_id keeps those of one account. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number."
+    },
+    {
+      "name": "messages_list_file_transfers",
+      "description": "Lists the files Messages is sending or receiving, or holds, by Apple events as its scripting dictionary defines them. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number."
+    },
+    {
+      "name": "messages_send",
+      "description": "Sends one text or one file with Messages' own send command to a participant or a chat that Messages already lists. IT CANNOT BE UNDONE: there is no recall, and the recipient may read it at once. A new phone number or address cannot be addressed. A file is sent only from ~/Downloads or from Messages' own attachment folder, ~/Library/Messages/Attachments. One send event is given and never repeated, so a time-out or an error reply leaves it unknown whether the message went out. This server writes nothing to the Messages database; Messages records the message itself."
+    },
+    {
+      "name": "messages_list_conversations",
+      "description": "Lists the conversations of Messages' history, read from its private database, ~/Library/Messages/chat.db, which has no public interface; its schema is Apple's and can change between macOS releases. A conversation's id is the row id of its chat there. name_or_address_contains keeps those whose name, identifier or a participant's address contains a text."
+    },
+    {
+      "name": "messages_get_conversation",
+      "description": "Reads the messages of one conversation from Messages' private database, ~/Library/Messages/chat.db."
+    },
+    {
+      "name": "messages_get_message",
+      "description": "Reads one message in full from Messages' private database, ~/Library/Messages/chat.db. The database holds no contact names, so the sender is me or the address."
+    },
+    {
+      "name": "messages_search",
+      "description": "Finds messages across every conversation in Messages' private database, ~/Library/Messages/chat.db. The filters combine with AND. Text is matched after each body is decoded, because macOS stores it in a binary blob that SQL cannot look inside, so one call reads at most 20000 messages, newest first; every filter but text_contains narrows what is read."
+    },
+    {
+      "name": "messages_list_attachments",
+      "description": "Lists what is attached to the given messages, from Messages' private database, ~/Library/Messages/chat.db. It never copies or opens an attachment."
+    },
+    {
+      "name": "messages_export_attachments",
+      "description": "Copies attachments out of Messages into ~/Downloads, directly and with the name each has; when a file of that name is already there it adds a number before the extension (\"photo 2.heic\"). It never overwrites. Each copy is first written under a hidden name in ~/Downloads, compared in size with its source and then moved to its final name. Messages' own files are left as they are, and only files inside ~/Library/Messages/Attachments are copied. A call takes at most 25 ids. The attachments are found in Messages' private database, ~/Library/Messages/chat.db."
+    }
+  ],
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin"
+    ]
+  }
+}

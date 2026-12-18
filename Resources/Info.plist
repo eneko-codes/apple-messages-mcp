@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>apple-messages-mcp</string>
+	<key>CFBundleIdentifier</key>
+	<string>codes.eneko.apple-messages-mcp</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Lets Claude list your Messages accounts, participants, chats and file transfers and send a message or file with Messages' own send command.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Lets Claude copy Messages attachments you ask for into your Downloads folder.</string>
+</dict>
+</plist>
