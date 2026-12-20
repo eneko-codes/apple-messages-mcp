@@ -78,6 +78,9 @@ public struct Format: Sendable {
         return lines.joined(separator: "\n")
     }
 
+    static let participantFilterNotice =
+        "participant_address matches the other party recorded on a message, which is absent on your own messages in a group chat: pass conversation_id to search a whole group thread."
+
     static func nothing(_ none: String, matching: Int) -> String {
         matching == 0 ? none : "(nothing at this offset)"
     }
@@ -272,6 +275,9 @@ public struct Format: Sendable {
 
         guard !rows.isEmpty else {
             lines.append(Self.nothing("No messages matched.", matching: page.hasMore ? 1 : page.total ?? 0))
+            if filter.participant != nil, filter.chatID == nil {
+                lines.append(Self.participantFilterNotice)
+            }
             return lines.joined(separator: "\n")
         }
 

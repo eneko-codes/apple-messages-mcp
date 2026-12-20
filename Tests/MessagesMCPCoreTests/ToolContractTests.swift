@@ -212,11 +212,11 @@ struct ToolContractTests {
             store: FakeMessageStore(), scripting: stockedScripting(), calendar: Fixtures.calendar)
         let handler = MessagesMCPServer.handler(tools: tools, log: { line in lines.withLock { $0.append(line) } })
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"messages_send","arguments":{"participant_id":"P1","text":"secret phrase","expected_name":"Alex Example","confirm":true}}}"#)
+            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"messages_send","arguments":{"participant_id":"P1","text":"secret phrase","expected_name":"Alex Example","confirm":true}}}"#)
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"messages_send","arguments":{"chat_id":"C1","text":"secret phrase","expected_name":"Wrong Name","confirm":true}}}"#)
+            to: #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"messages_send","arguments":{"chat_id":"C1","text":"secret phrase","expected_name":"Wrong Name","confirm":true}}}"#)
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"messages_search","arguments":{"text_contains":"secret phrase","participant_address":"+12125550199"}}}"#)
+            to: #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"messages_search","arguments":{"text_contains":"secret phrase","participant_address":"+12125550199"}}}"#)
         let written = lines.withLock { $0 }
         #expect(written.count == 5)
         #expect(written.allSatisfy { !$0.contains("secret phrase") && !$0.contains("+12125550199") })
@@ -276,7 +276,7 @@ struct ToolContractTests {
             tools: MessageTools(store: store, scripting: FakeMessagesScripting(), calendar: Fixtures.calendar),
             log: { line in lines.withLock { $0.append(line) } })
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"messages_get_message","arguments":{"message_id":10}}}"#)
+            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"messages_get_message","arguments":{"message_id":10}}}"#)
         let written = lines.withLock { $0 }
         #expect(written.count == 1 && written[0].contains("\"object\":\"message\"") && written[0].contains("\"identifier\":\"10\""))
         #expect(!written[0].contains("xxxx"))
@@ -332,7 +332,7 @@ struct ToolContractTests {
         ]
         for (index, call) in calls.enumerated() {
             _ = await handler.respond(
-                to: #"{"jsonrpc":"2.0","id":\#(index),"method":"tools/call","params":{"name":"\#(call.0)","arguments":\#(call.1)}}"#)
+                to: #"{"jsonrpc":"2.0","id":\#(index),"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"\#(call.0)","arguments":\#(call.1)}}"#)
         }
         let written = lines.withLock { $0 }
         #expect(written.count > calls.count)

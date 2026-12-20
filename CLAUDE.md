@@ -47,6 +47,6 @@ The entitlements name `chat.db`, its `-wal` and `-shm` files and the `Attachment
 ## Changes
 
 - Three files carry the version and must agree: `extension/manifest.json`, `MessagesMCPServer.version` and `CFBundleShortVersionString` in `Resources/Info.plist`. `ManifestTests` checks it.
-- The README's tool table and the manifest's tool list quote the first paragraph of each tool's description, and `ManifestTests` checks both.
-- Sizes are constants in `Configuration`; schemas, descriptions and instructions quote them by interpolation, and `BoundsTests` holds every bound and notice.
+- The README's tool table and the manifest's tool list quote each tool's description, and `ManifestTests` checks both.
+- Sizes are constants in `Configuration`; schemas quote them by interpolation, and `BoundsTests` holds every bound and notice.
 - The log holds no phone number and no email address: `LogName` names an object by what Messages shows when that is not an address, else by kind and date and the row id, and leaves out dictionary ids. `ToolContractTests` runs every tool against the fake and looks for its addresses in the lines; the begin line of a send, written by the shared `CallLog`, holds `expected_name` as given and is the one exception.

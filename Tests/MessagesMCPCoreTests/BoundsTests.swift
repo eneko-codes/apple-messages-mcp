@@ -724,17 +724,22 @@ struct BoundsTests {
         #expect(Duration.seconds(Configuration.exportSeconds) < MessageTools.defaultTimeout)
     }
 
-    @Test("The instructions and every tool description are within the longest a client keeps")
+    @Test("Every tool description is within the longest a client keeps")
     func textsAreWithinTheLimit() {
-        #expect(ToolStandard.overlongTexts(instructions: MessagesMCPServer.instructions, catalog: ToolCatalog.all()).isEmpty)
-        #expect(!MessagesMCPServer.instructions.isEmpty)
+        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()).isEmpty)
     }
 
-    @Test("The instructions state the bounds the code enforces")
-    func instructionsStateTheBounds() {
-        let instructions = MessagesMCPServer.instructions
-        #expect(instructions.contains("at most \(Configuration.textWidth) characters"))
-        #expect(instructions.contains("after \(MessageTools.defaultTimeout.components.seconds) seconds"))
+    @Test("An empty search by participant says what the participant filter does not match")
+    func participantFilterNoticeOnEmptySearch() async {
+        let store = FakeMessageStore()
+        let alone = await Self.call(
+            ToolCatalog.searchName, ["participant_address": "+12125550101"], store: store)
+        #expect(alone.text.contains(Format.participantFilterNotice))
+        let inConversation = await Self.call(
+            ToolCatalog.searchName, ["participant_address": "+12125550101", "conversation_id": 1], store: store)
+        #expect(!inConversation.text.contains(Format.participantFilterNotice))
+        let unfiltered = await Self.call(ToolCatalog.searchName, [:], store: store)
+        #expect(!unfiltered.text.contains(Format.participantFilterNotice))
     }
 
     @Test("messages_status reports the limits the code enforces")
@@ -778,18 +783,10 @@ struct BoundsTests {
         #expect(offset["minimum"]?.intValue == Configuration.offsetRange.lowerBound)
         #expect(offset["maximum"]?.intValue == Configuration.offsetRange.upperBound)
         #expect(offset["default"]?.intValue == 0)
-        #expect(tool.description?.contains("Returns \(listing.defaultLimit) \(listing.things) to a page") == true)
     }
 
-    @Test("The descriptions state the widths, the ceiling and the maxima the code enforces")
+    @Test("The schemas state the maxima the code enforces")
     func descriptionsStateTheBounds() throws {
-        func description(_ name: String) throws -> String {
-            try #require(ToolCatalog.all().first { $0.name == name }?.description)
-        }
-        #expect(try description(ToolCatalog.searchName).contains("reads at most \(Configuration.scanLimit) messages"))
-        #expect(try description(ToolCatalog.exportName).contains("at most \(Configuration.maximumExportIDs) ids"))
-        #expect(try description(ToolCatalog.chatsName).contains("first \(Configuration.participantsPerChat)"))
-
         let ids = try #require(properties(of: ToolCatalog.attachments)["message_ids"])
         #expect(ids["maxItems"]?.intValue == Configuration.maximumMessageIDs)
         #expect(ids["minItems"]?.intValue == 1)
