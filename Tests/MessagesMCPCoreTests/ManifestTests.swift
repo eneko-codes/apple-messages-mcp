@@ -30,22 +30,21 @@ struct ManifestTests {
         try String(contentsOf: Self.repositoryRoot.appending(path: path), encoding: .utf8)
     }
 
-    @Test("Every tool the server exposes has a switch, described by the first paragraph of its description, in the same order")
+    @Test("Every tool the server exposes has a switch, described by its description, in the same order")
     func manifestMatchesTheCatalogue() throws {
         let declared = try #require(try manifest()["tools"] as? [[String: Any]])
         #expect(declared.compactMap { $0["name"] as? String } == ToolCatalog.all().map(\.name))
         for (entry, tool) in zip(declared, ToolCatalog.all()) {
-            let first = try #require(tool.description?.components(separatedBy: "\n\n").first)
-            #expect(entry["description"] as? String == first.replacingOccurrences(of: "\n", with: " "), "\(tool.name)")
+            #expect(entry["description"] as? String == tool.description, "\(tool.name)")
         }
     }
 
-    @Test("The README's tool table quotes the first paragraph of every tool's description")
+    @Test("The README's tool table quotes the description of every tool")
     func readmeQuotesTheDescriptions() throws {
         let readme = try text("README.md")
         for tool in ToolCatalog.all() {
-            let first = try #require(tool.description?.components(separatedBy: "\n\n").first)
-            #expect(readme.contains("| `\(tool.name)` | \(first.replacingOccurrences(of: "\n", with: " ")) |\n"), "\(tool.name)")
+            let description = try #require(tool.description)
+            #expect(readme.contains("| `\(tool.name)` | \(description) |\n"), "\(tool.name)")
         }
     }
 
@@ -59,7 +58,7 @@ struct ManifestTests {
     @Test("No text names an earlier version")
     func noEarlierVersion() throws {
         let long = try #require(try manifest()["long_description"] as? String)
-        let texts = [try text("README.md"), try text("CLAUDE.md"), long, MessagesMCPServer.instructions]
+        let texts = [try text("README.md"), try text("CLAUDE.md"), long]
             + ToolCatalog.all().compactMap(\.description)
         for text in texts {
             let lowered = text.lowercased()

@@ -12,18 +12,18 @@ Not affiliated with or endorsed by Apple Inc.
 
 | Tool | What it does |
 |---|---|
-| `messages_status` | Checks the two things this server needs: access to the Messages database, which macOS gives only by hand in System Settings, and Automation permission to control Messages. It reads no message text and sends no Apple event; the database is opened only to count its rows. |
-| `messages_list_accounts` | Lists Messages' accounts, the iMessage, SMS and RCS services this Mac can send through, by Apple events as Messages' scripting dictionary defines them. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number. |
-| `messages_list_participants` | Lists the participants Messages knows, the people and addresses a message can be sent to, by Apple events as Messages' scripting dictionary defines them. account_id keeps those of one account and chat_id those of one chat; give at most one. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number. |
-| `messages_list_chats` | Lists Messages' chats by Apple events as its scripting dictionary defines them; account_id keeps those of one account. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number. |
-| `messages_list_file_transfers` | Lists the files Messages is sending or receiving, or holds, by Apple events as its scripting dictionary defines them. Messages must be running; this server never launches it. A property Messages would not give is null, and the row's 'unread' object names it with the Apple event error number. |
-| `messages_send` | Sends one text or one file with Messages' own send command to a participant or a chat that Messages already lists. IT CANNOT BE UNDONE: there is no recall, and the recipient may read it at once. A new phone number or address cannot be addressed. A file is sent only from ~/Downloads or from Messages' own attachment folder, ~/Library/Messages/Attachments. One send event is given and never repeated, so a time-out or an error reply leaves it unknown whether the message went out. This server writes nothing to the Messages database; Messages records the message itself. |
-| `messages_list_conversations` | Lists the conversations of Messages' history, read from its private database, ~/Library/Messages/chat.db, which has no public interface; its schema is Apple's and can change between macOS releases. A conversation's id is the row id of its chat there. name_or_address_contains keeps those whose name, identifier or a participant's address contains a text. |
-| `messages_get_conversation` | Reads the messages of one conversation from Messages' private database, ~/Library/Messages/chat.db. |
-| `messages_get_message` | Reads one message in full from Messages' private database, ~/Library/Messages/chat.db. The database holds no contact names, so the sender is me or the address. |
-| `messages_search` | Finds messages across every conversation in Messages' private database, ~/Library/Messages/chat.db. The filters combine with AND. Text is matched after each body is decoded, because macOS stores it in a binary blob that SQL cannot look inside, so one call reads at most 20000 messages, newest first; every filter but text_contains narrows what is read. |
-| `messages_list_attachments` | Lists what is attached to the given messages, from Messages' private database, ~/Library/Messages/chat.db. It never copies or opens an attachment. |
-| `messages_export_attachments` | Copies attachments out of Messages into ~/Downloads, directly and with the name each has; when a file of that name is already there it adds a number before the extension ("photo 2.heic"). It never overwrites. Each copy is first written under a hidden name in ~/Downloads, compared in size with its source and then moved to its final name. Messages' own files are left as they are, and only files inside ~/Library/Messages/Attachments are copied. A call takes at most 25 ids. The attachments are found in Messages' private database, ~/Library/Messages/chat.db. |
+| `messages_status` | Reports whether this server can read the Messages database and control the Messages app. |
+| `messages_list_accounts` | Lists the accounts Messages sends through, such as iMessage, SMS and RCS. |
+| `messages_list_participants` | Lists the participants Messages knows, optionally those of one account or one chat. |
+| `messages_list_chats` | Lists the chats of Messages, optionally those of one account. |
+| `messages_list_file_transfers` | Lists the files Messages is sending or receiving, or holds. |
+| `messages_send` | Sends one text or one file through Messages to a participant or a chat that Messages lists. |
+| `messages_list_conversations` | Lists the conversations of the Messages history, optionally by name or address. |
+| `messages_get_conversation` | Reads the messages of one conversation of the Messages history. |
+| `messages_get_message` | Reads one message of the Messages history in full. |
+| `messages_search` | Searches the Messages history by text, address, conversation, date, service or direction. |
+| `messages_list_attachments` | Lists the attachments of the given messages of the Messages history. |
+| `messages_export_attachments` | Copies attachments of Messages into the Downloads folder. |
 
 Each tool is its own permission switch in Claude. Sending requires `confirm=true` and `expected_name`, the recipient's name as Messages shows it, and is refused with both names, and nothing sent, when it differs. Every result shows the name of a conversation, chat, participant, account or attachment beside its id.
 
