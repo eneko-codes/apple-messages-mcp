@@ -48,9 +48,8 @@ struct ManifestTests {
         }
     }
 
-    @Test("The manifest, the server constant and Info.plist carry the first version, 1.0.0")
+    @Test("The manifest, the server constant and Info.plist carry the same version")
     func versionsAgree() throws {
-        #expect(MessagesMCPServer.version == "1.0.0")
         #expect(try manifest()["version"] as? String == MessagesMCPServer.version)
         #expect(try infoPlist()["CFBundleShortVersionString"] as? String == MessagesMCPServer.version)
     }
