@@ -24,7 +24,7 @@ A conversation is named by its label (the group name, else its participants' add
 
 A participant is reached as `account[id].participant[name handle]`, the one shape measured to read its own id back; the handle and the account come from one reading of the application's participants, and the event goes only if the `ID` read back equals the id asked for. A chat is reached by `get` by index. `every participant of account[id]` fails with -10000, so a participant listing narrowed to an account keeps the rows whose account has that id.
 
-A file to send is checked in `MessageTools.sendableFile` before any event: after resolving links it must be a regular file with one link inside `~/Downloads` or `~/Library/Messages/Attachments`, because Messages reads it outside this server's sandbox.
+A file to send is checked in `MessageTools.sendableFile` before any event: after following Finder aliases (`FinderAlias.swift`, an original outside these folders counts as unreadable) and resolving links it must be a regular file with one link inside `~/Downloads` or `~/Library/Messages/Attachments`, because Messages reads it outside this server's sandbox.
 
 The send has never been run against Messages, and the receipt says that delivery was not read back.
 
