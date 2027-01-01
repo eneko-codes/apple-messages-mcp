@@ -17,6 +17,7 @@ public enum ToolCatalog {
 
     public static func all() -> [Tool] {
         [
+            ChosenFolders.tool(prefix: "messages"),
             status, accounts, participants, chats, fileTransfers, send, conversations, conversation,
             message, search, attachments, export,
         ]
@@ -148,7 +149,7 @@ public enum ToolCatalog {
         inputSchema: object(
             properties: [
                 "text": string("The message body, instead of file."),
-                "file": string("Path of the file to send, instead of text."),
+                "file": string("Path of a file in a chosen folder, or of an attachment of Messages, to send instead of text."),
                 "participant_id": string("The id of the participant to send to, instead of chat_id."),
                 "chat_id": string("The id of the chat to send to, instead of participant_id."),
                 "expected_name": string("The recipient's present name."),
@@ -264,7 +265,7 @@ public enum ToolCatalog {
     static let export = Tool(
         name: exportName,
         title: "Export attachments",
-        description: "Copies attachments of Messages into the Downloads folder.",
+        description: "Copies attachments of Messages into the folder the person chose last.",
         inputSchema: object(
             properties: [
                 "attachment_ids": .object([

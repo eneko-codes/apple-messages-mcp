@@ -34,13 +34,14 @@ public struct MessageTools: ToolHandler {
     private let format: Format
     private let timeout: Duration
     private let home: URL
+    private let folders: ChosenFolders
 
     public static let defaultTimeout = Duration.seconds(50)
 
     public init(
         store: any MessageStore, scripting: any MessagesScripting,
         calendar: Calendar = .current, timeout: Duration = MessageTools.defaultTimeout,
-        home: URL = UserHome.url
+        home: URL = UserHome.url, folders: ChosenFolders = .shared
     ) {
         self.store = store
         self.scripting = scripting
@@ -48,6 +49,7 @@ public struct MessageTools: ToolHandler {
         self.format = Format(calendar: calendar)
         self.timeout = timeout
         self.home = home
+        self.folders = folders
     }
 
     public func handle(_ parameters: ToolCall) async -> ToolOutput {
@@ -111,6 +113,7 @@ public struct MessageTools: ToolHandler {
         if tool.name == ToolCatalog.statusName {
             return ToolReply(
                 format.status(
+                    folders: folders,
                     try await store.status(), scripting: scripting.availability(),
                     binaryPath: Self.binaryPath),
                 objects: [])
@@ -418,7 +421,7 @@ public struct MessageTools: ToolHandler {
             }
             content = .text(text)
         case (nil, let file?):
-            content = .file(path: try Self.sendableFile(file, home: home))
+            content = .file(path: try Self.sendableFile(file, home: home, folders: folders))
         default:
             throw ToolError.badArgument(
                 name: "text", reason: "give exactly one of text and file")
@@ -444,20 +447,21 @@ public struct MessageTools: ToolHandler {
         return ToolReply(format.sent(receipt), objects: [recipient])
     }
 
-    static let sendableFolders = ["Downloads", "Library/Messages/Attachments"]
+    static let attachmentsFolder = "Library/Messages/Attachments"
 
-    static func sendableFile(_ given: String, home: URL = UserHome.url) throws -> String {
+    static func sendableFile(
+        _ given: String, home: URL = UserHome.url, folders: ChosenFolders = .shared
+    ) throws -> String {
         let path = UserHome.expandingTilde(in: given)
         guard path.hasPrefix("/") else {
             throw ToolError.fileNotSendable(given: given, reason: "is not an absolute path")
         }
         let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL
-        let folders = sendableFolders.map {
-            home.appendingPathComponent($0, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL.path + "/"
-        }
-        guard folders.contains(where: { resolved.path.hasPrefix($0) }) else {
-            throw ToolError.fileNotSendable(
-                given: given, reason: "is not inside ~/Downloads or ~/Library/Messages/Attachments")
+        let attachments = home.appendingPathComponent(attachmentsFolder, isDirectory: true)
+            .resolvingSymlinksInPath().standardizedFileURL.path
+        guard resolved.path.hasPrefix(attachments + "/") || folders.contains(resolved.path) else {
+            throw ToolError.fileOutsideFolders(
+                reason: folders.refusal(path: resolved.path, prefix: "messages"))
         }
         let manager = FileManager.default
         var isDirectory: ObjCBool = false

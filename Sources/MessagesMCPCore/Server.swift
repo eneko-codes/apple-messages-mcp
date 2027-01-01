@@ -3,7 +3,7 @@ import Foundation
 public enum MessagesMCPServer {
 
     public static let name = "apple-messages-mcp"
-    public static let version = "2.0.1"
+    public static let version = "3.0.0"
 
     public static func run(
         store: any MessageStore = SystemMessageStore(),
@@ -18,6 +18,6 @@ public enum MessagesMCPServer {
     public static func handler(tools: MessageTools, log: @escaping @Sendable (String) -> Void) -> MCPHandler {
         MCPHandler(
             name: name, version: version,
-            catalog: ToolCatalog.all(), tools: tools, log: log)
+            catalog: ToolCatalog.all(), tools: FolderChoosing(tools, server: name), log: log)
     }
 }

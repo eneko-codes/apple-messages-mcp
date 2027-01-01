@@ -23,17 +23,12 @@ public struct AttachmentExportResult: Sendable, Equatable {
 
 struct AttachmentExporter: Sendable {
     let attachmentsRoot: URL
-    let downloads: URL
 
     static var defaultAttachmentsRoot: URL {
         UserHome.url.appendingPathComponent("Library/Messages/Attachments", isDirectory: true)
     }
 
-    static var defaultDownloads: URL {
-        UserHome.url.appendingPathComponent("Downloads", isDirectory: true)
-    }
-
-    func export(_ record: AttachmentRecord) -> AttachmentExportOutcome {
+    func export(_ record: AttachmentRecord, into folder: URL) -> AttachmentExportOutcome {
         guard let stored = record.path, !stored.isEmpty else {
             return .notOnThisMac(reason: "the database records no file for this attachment")
         }
@@ -58,7 +53,7 @@ struct AttachmentExporter: Sendable {
         let name = Self.fileName(record.transferName, fallback: source.lastPathComponent)
         let expected = (try? manager.attributesOfItem(atPath: source.path)[.size] as? NSNumber)?.intValue ?? 0
         do {
-            let destination = try copy(source, named: name, expectedBytes: expected)
+            let destination = try copy(source, into: folder, named: name, expectedBytes: expected)
             return .exported(destination: destination.path)
         } catch ExportError.incomplete(let copied, let expected) {
             return .failed(reason: "the copy held \(copied) of \(expected) bytes and was discarded")
@@ -72,10 +67,10 @@ struct AttachmentExporter: Sendable {
     }
 
     func copy(
-        _ source: URL, named name: String, expectedBytes: Int, afterStaging: () -> Void = {}
+        _ source: URL, into folder: URL, named name: String, expectedBytes: Int, afterStaging: () -> Void = {}
     ) throws -> URL {
         let manager = FileManager.default
-        let staging = downloads.appendingPathComponent(
+        let staging = folder.appendingPathComponent(
             ".messages-export-\(UUID().uuidString)", isDirectory: false)
         defer { try? manager.removeItem(at: staging) }
         try manager.copyItem(at: source, to: staging)
@@ -86,7 +81,7 @@ struct AttachmentExporter: Sendable {
         afterStaging()
         var number = 1
         while number <= Self.attempts {
-            let destination = downloads.appendingPathComponent(Self.numbered(name, number))
+            let destination = folder.appendingPathComponent(Self.numbered(name, number))
             do {
                 try manager.moveItem(at: staging, to: destination)
                 return destination
