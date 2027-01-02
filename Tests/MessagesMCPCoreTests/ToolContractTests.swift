@@ -49,7 +49,7 @@ struct ToolContractTests {
         return scripting
     }
 
-    @Test("Every tool declares an effect and the kind of object, and only the send and the export write")
+    @Test("Every tool declares an effect and the kind of object, and only the send, the export and the choice of a folder write")
     func declarations() {
         for tool in ToolCatalog.all() {
             #expect(!tool.objectKind.isEmpty, "\(tool.name)")
@@ -58,7 +58,8 @@ struct ToolContractTests {
         let effects = Dictionary(uniqueKeysWithValues: ToolCatalog.all().map { ($0.name, $0.effect) })
         #expect(effects[ToolCatalog.sendName] == .send)
         #expect(effects[ToolCatalog.exportName] == .create)
-        #expect(effects.filter { $0.value != .read }.count == 2)
+        #expect(effects["messages_choose_folder"] == .update)
+        #expect(effects.filter { $0.value != .read }.count == 3)
         #expect(ToolCatalog.all().allSatisfy { $0.unconfirmedBecause == nil })
     }
 
@@ -127,15 +128,20 @@ struct ToolContractTests {
         #expect(scripting.attempts == 0)
     }
 
-    @Test("A file outside Downloads and Messages' own attachments is refused before any event, and the call names the recipient it was for")
+    @Test("A file outside the chosen folders and Messages' own attachments is refused before any event, and the call names the recipient it was for")
     func fileRefusedBeforeAnyEvent() async {
         let scripting = stockedScripting()
-        for path in ["/etc/hosts", "/Users/user/Documents/report.pdf", "~/Library/Messages/chat.db", "relative.txt"] {
+        let refusals = [
+            "/etc/hosts": "ToolError.fileOutsideFolders", "/Users/user/Documents/report.pdf": "ToolError.fileOutsideFolders",
+            "~/Library/Messages/chat.db": "ToolError.fileOutsideFolders", "relative.txt": "ToolError.fileNotSendable",
+        ]
+        for (path, failure) in refusals {
             let result = await output(
                 ToolCatalog.sendName,
                 ["participant_id": "P1", "file": .string(path), "expected_name": "Alex Example", "confirm": true],
                 scripting: scripting)
-            #expect(result.failure == "ToolError.fileNotSendable", "\(path)")
+            #expect(result.failure == failure, "\(path)")
+            #expect(result.text.contains("messages_choose_folder") == (failure == "ToolError.fileOutsideFolders"), "\(path)")
             #expect(result.text.contains("Nothing was sent."), "\(path)")
             #expect(result.objects == [TouchedObject(name: "Alex Example")], "\(path)")
         }
@@ -198,7 +204,7 @@ struct ToolContractTests {
             TouchedObject(name: "photo.heic", identifier: "99"), TouchedObject(name: "attachment", identifier: "100"),
         ])
         store.exportResultsValue = [
-            AttachmentExportResult(attachmentID: 99, name: "photo.heic", outcome: .exported(destination: "/Users/user/Downloads/photo.heic")),
+            AttachmentExportResult(attachmentID: 99, name: "photo.heic", outcome: .exported(destination: "/Users/user/Work/photo.heic")),
             AttachmentExportResult(attachmentID: 100, name: nil, outcome: .notOnThisMac(reason: "gone")),
         ]
         let exported = await output(ToolCatalog.exportName, ["attachment_ids": [99, 100]], store: store)

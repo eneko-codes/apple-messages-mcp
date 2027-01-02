@@ -4,7 +4,7 @@ A local MCP server, written in Swift, that gives Claude Messages on this Mac. It
 
 **Messages' own scripting dictionary**, through Apple events built in this server's own process (no Scripting Bridge, no `osascript`): accounts, participants, chats and file transfers are listed with Messages' own property names, and `messages_send` sends one text or one file with the dictionary's `send` command. A send reaches only a participant or a chat that Messages already lists, never a new address. The dictionary has no message text. Messages must be running; the server never launches it.
 
-**The history, a declared exception to "native interfaces only".** Message text exists only in Messages' private database, `~/Library/Messages/chat.db`, which has no public interface. The server opens it read-only and reads through its write-ahead log. Its schema is Apple's, undocumented and free to change, and macOS protects the folder it is in. `messages_export_attachments` depends on it as well: it finds each attachment's file there and copies it into `~/Downloads`.
+**The history, a declared exception to "native interfaces only".** Message text exists only in Messages' private database, `~/Library/Messages/chat.db`, which has no public interface. The server opens it read-only and reads through its write-ahead log. Its schema is Apple's, undocumented and free to change, and macOS protects the folder it is in. `messages_export_attachments` depends on it as well: it finds each attachment's file there and copies it into the folder you chose last.
 
 Not affiliated with or endorsed by Apple Inc.
 
@@ -12,6 +12,7 @@ Not affiliated with or endorsed by Apple Inc.
 
 | Tool | What it does |
 |---|---|
+| `messages_choose_folder` | Opens the macOS folder panel, where the person picks the folders this server may use. |
 | `messages_status` | Reports whether this server can read the Messages database and control the Messages app. |
 | `messages_list_accounts` | Lists the accounts Messages sends through, such as iMessage, SMS and RCS. |
 | `messages_list_participants` | Lists the participants Messages knows, optionally those of one account or one chat. |
@@ -23,7 +24,7 @@ Not affiliated with or endorsed by Apple Inc.
 | `messages_get_message` | Reads one message of the Messages history in full. |
 | `messages_search` | Searches the Messages history by text, address, conversation, date, service or direction. |
 | `messages_list_attachments` | Lists the attachments of the given messages of the Messages history. |
-| `messages_export_attachments` | Copies attachments of Messages into the Downloads folder. |
+| `messages_export_attachments` | Copies attachments of Messages into the folder the person chose last. |
 
 Each tool is its own permission switch in Claude. Sending requires `confirm=true` and `expected_name`, the recipient's name as Messages shows it, and is refused with both names, and nothing sent, when it differs. Every result shows the name of a conversation, chat, participant, account or attachment beside its id.
 
@@ -31,7 +32,14 @@ Each tool is its own permission switch in Claude. Sending requires `confirm=true
 
 It controls Messages and no other application. The first call that sends Messages an Apple event makes macOS ask "apple-messages-mcp wants to control Messages"; the grant is kept under System Settings → Privacy & Security → Automation. `messages_status` reports the state without sending an event and without asking.
 
-It reads the Messages database, `chat.db` with its `-wal` and `-shm` files, and the `Attachments` folder of Messages, read-only, and writes `~/Downloads` for exports. The entitlements name those files and that folder, not `~/Library/Messages`. It sends a file only from `~/Downloads` or from `~/Library/Messages/Attachments`, because Messages reads the file outside this server's sandbox. A Finder alias given as that file is followed to its original, which the same rule applies to, and the result says so. It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
+It reads the Messages database, `chat.db` with its `-wal` and `-shm` files, and the `Attachments` folder of Messages, read-only. The entitlements name those files and that folder, not `~/Library/Messages`, and no folder of yours. A Finder alias given as that file is followed to its original, which the same rule applies to, and the result says so. It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
+
+Of your own folders it reaches only the ones you choose, in the macOS folder panel that `messages_choose_folder` opens.
+
+- A chosen folder is open to the server with everything inside it, for reading and for new files. Choose the narrowest folder that holds what you need.
+- It exports attachments into the folder chosen last, and never overwrites or deletes a file there.
+- It sends a file only from a chosen folder or from `~/Library/Messages/Attachments`. A call for a file elsewhere sends nothing and says to call `messages_choose_folder`, which opens the panel at that file's folder.
+- The choice is kept in the server's own sandbox container as a security-scoped bookmark and holds after a restart. To withdraw every choice, delete `chosen-folders.plist` from `~/Library/Containers/codes.eneko.apple-messages-mcp/Data/Library/Application Support` and restart Claude.
 
 macOS never asks for access to another app's protected data. Open System Settings → Privacy & Security → Files & Folders, add the server's binary, and inside its entry add the folder `~/Library/Messages`; it takes effect at once. Before macOS 27.3 only Full Disk Access exists, and it needs Claude restarted. `messages_status` and the error of a tool that needs it name the exact binary, which lives at
 
@@ -62,7 +70,7 @@ The tests run against in-memory fakes, a fake of Messages' Apple events and a da
 - **Measured by those probes.** `service type of every account` fails as a whole (-10000) and, one account at a time, for some accounts; a column that fails as a whole is read element by element, and a property that still cannot be read shows in the row's `unread` object with the Apple event error number. `ID of every participant of account[id]` fails with -10000, so `messages_list_participants` with `account_id` reads the application's participants with their accounts and keeps those whose account has that id. A participant was reached by `account[id].participant[name handle]` and by index in the application, which can name another person if the list changes, so only the first is used; a chat was reached by `get` by index.
 - **A send reaches only what Messages lists.** It cannot address a new number, start a group or report delivery, and the receipt says that delivery was not read back. The id must name exactly one participant or chat, and `expected_name` must be its present name, or nothing is sent. A send is one event, never repeated; after a time-out or an error reply the result says the message may have been sent.
 - **The recipient's name is read before the send.** It is the `name` Messages shows; for a participant without one, its `handle`; for a chat without one, the names of its participants (else their handles) joined with `, `.
-- **A file is sent only from `~/Downloads` or `~/Library/Messages/Attachments`**, after links are resolved, and only a regular file with one link.
+- **A file is sent only from a chosen folder or `~/Library/Messages/Attachments`**, after links are resolved, and only a regular file with one link.
 - **A listing reads every element's properties, whatever the page size.** Without ranges of elements the server asks Messages for one property of every participant, chat or file transfer at a time and cuts the page from the answer, so the cost grows with how many Messages holds. How long that takes on a large Messages was not measured. A listing stops reading rows after 30 seconds and says so.
 - **The dictionary has no message text.** History comes from the database, which is why those tools need the folder grant and why a change in Apple's private schema can break them.
 - **A search can stop early.** Because text lives in a binary blob SQL cannot filter, `messages_search` reads messages newest first until it has a page or has read 20000 of them, and reports how many it read and back to which date. When it stops at the ceiling, the result gives the `to_date` that goes on from the oldest message read. `conversation_id`, `participant_address`, `from_date`, `to_date`, `has_attachment`, `service` and `from_me` choose which messages are read; `text_contains` does not.

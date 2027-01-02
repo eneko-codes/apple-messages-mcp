@@ -674,7 +674,7 @@ struct BoundsTests {
             .ambiguousIdentifier(kind: "chat", id: long, matches: 2), .recipientNotVerified(kind: "participant", attempts: ["the element by index in the application: error -1728"]),
             .readFailed(property: "name", number: -1728, detail: long), .unexpectedReply(long),
             .eventFailed(number: -609, detail: long), .sendNotConfirmed(number: -10000, detail: long),
-            .nothingSent(reason: long), .downloadsMissing(path: "/Users/user/Downloads"),
+            .nothingSent(reason: long), .noFolderChosen, .chosenFolderMissing(path: long), .fileOutsideFolders(reason: ChosenFolders(paths: [], canWrite: true).refusal(path: long, prefix: "messages")),
             .schemaUnsupported(table: "message", missing: ["guid", "date", "is_from_me"]),
             .storeFailure(long), .unknownTool(long), .timedOut(seconds: 50, effect: .sends),
             .timedOut(seconds: 50, effect: .exports), .timedOut(seconds: 50, effect: .reads),
@@ -760,7 +760,8 @@ struct BoundsTests {
         #expect(line("scan ceiling") == "\(Configuration.scanLimit) messages per search")
         #expect(line("max send length") == "\(Configuration.maximumSendCharacters) characters")
         #expect(line("accounts, participants, chats and file transfers per page") == page(Configuration.defaultScriptingLimit, Configuration.scriptingLimitRange))
-        #expect(line("attachments per export") == "\(Configuration.maximumExportIDs) at most, copied into ~/Downloads")
+        #expect(line("attachments per export") == "\(Configuration.maximumExportIDs) at most")
+        #expect(result.text.contains("No folder is chosen yet") && result.text.contains("messages_choose_folder"))
         #expect(line("call deadline") == "\(MessageTools.defaultTimeout.components.seconds) seconds")
         #expect(result.text.utf16.count <= ToolStandard.usualPage)
     }

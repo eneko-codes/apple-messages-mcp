@@ -19,6 +19,7 @@ public enum ToolError: Error, Equatable {
     case confirmationRequired(action: String)
     case nameMismatch(kind: String, expected: String, present: String)
     case fileNotSendable(given: String, reason: String)
+    case fileOutsideFolders(reason: String)
     case messageTooLong(characters: Int, maximum: Int)
     case notAvailable(ScriptingAvailability)
     case containerNotFound(kind: String, id: String)
@@ -30,7 +31,8 @@ public enum ToolError: Error, Equatable {
     case eventFailed(number: Int, detail: String?)
     case sendNotConfirmed(number: Int, detail: String?)
     case nothingSent(reason: String)
-    case downloadsMissing(path: String)
+    case noFolderChosen
+    case chosenFolderMissing(path: String)
     case schemaUnsupported(table: String, missing: [String])
     case storeFailure(String)
     case unknownTool(String)
@@ -116,7 +118,14 @@ public enum ToolError: Error, Equatable {
             return """
                 Argument 'file' is not a file this server sends: '\(ToolStandard.echo(given))' \(reason). Nothing was sent.
 
-                Only a file in ~/Downloads, or an attachment of Messages itself inside ~/Library/Messages/Attachments, is sent. Copy the file into ~/Downloads first, or export an attachment of Messages with messages_export_attachments.
+                Only a regular file in a folder the person chose, or an attachment of Messages itself inside ~/Library/Messages/Attachments, is sent.
+                """
+
+        case .fileOutsideFolders(let reason):
+            return """
+                \(reason) Nothing was sent.
+
+                An attachment of Messages itself inside ~/Library/Messages/Attachments can be sent without choosing a folder.
                 """
 
         case .messageTooLong(let characters, let maximum):
@@ -211,11 +220,14 @@ public enum ToolError: Error, Equatable {
                 \(Self.detail(reason))
                 """
 
-        case .downloadsMissing(let path):
-            return """
-                There is no folder at \(path), so nothing was copied.
+        case .noFolderChosen:
+            return ChosenFolders.noneChosen(prefix: "messages")
 
-                Attachments are copied into ~/Downloads and nowhere else.
+        case .chosenFolderMissing(let path):
+            return """
+                There is no folder at \(ToolStandard.echo(path)), the one the person chose last, so nothing was copied.
+
+                Attachments are copied into the folder chosen last. Call messages_choose_folder so that the person can choose another, then repeat this call.
                 """
 
         case .schemaUnsupported(let table, let missing):
@@ -233,7 +245,7 @@ public enum ToolError: Error, Equatable {
             return "The Messages database returned an error: \(Self.detail(detail))"
 
         case .aliasNotFollowed(let problem):
-            return problem.localizedDescription
+            return FinderAlias.explanation(of: problem, chooser: "messages" + ChosenFolders.toolSuffix)
 
         case .unknownTool(let name):
             return "'\(ToolStandard.echo(name))' is not a tool of this server."
@@ -249,7 +261,7 @@ public enum ToolError: Error, Equatable {
                     """
             case .exports:
                 consequence = """
-                    Some files may already have been copied. Look in ~/Downloads before \
+                    Some files may already have been copied. Look in the folder chosen last before \
                     trying again: a second call copies them again under the next free name.
                     """
             case .reads:

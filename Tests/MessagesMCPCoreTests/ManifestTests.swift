@@ -83,22 +83,21 @@ struct ManifestTests {
         for name in named { #expect(offered.contains(name), "\(name)") }
     }
 
-    @Test("The Info.plist declares the Apple events and Downloads usage descriptions and no other")
+    @Test("The Info.plist declares the Apple events usage description and no other")
     func usageDescriptionIsDeclared() throws {
         let plist = try infoPlist()
         #expect((plist["NSAppleEventsUsageDescription"] as? String)?.isEmpty == false)
-        #expect((plist["NSDownloadsFolderUsageDescription"] as? String)?.isEmpty == false)
-        #expect(plist.keys.filter { $0.hasSuffix("UsageDescription") }.count == 2)
+        #expect(plist.keys.filter { $0.hasSuffix("UsageDescription") }.count == 1)
         #expect(plist["CFBundleIdentifier"] as? String == "codes.eneko.\(MessagesMCPServer.name)")
     }
 
-    @Test("The entitlements name the files the code opens, Messages, Downloads and the log folder, and nothing wider")
+    @Test("The entitlements name the files the code opens, Messages, the chosen folders and the log folder, and nothing wider")
     func entitlementsAreExact() throws {
         let granted = try entitlements()
         #expect(Set(granted.keys) == [
             "com.apple.security.app-sandbox", "com.apple.security.automation.apple-events",
             "com.apple.security.temporary-exception.apple-events",
-            "com.apple.security.files.downloads.read-write",
+            "com.apple.security.files.user-selected.read-write", "com.apple.security.files.bookmarks.app-scope",
             "com.apple.security.temporary-exception.files.home-relative-path.read-only",
             "com.apple.security.temporary-exception.files.home-relative-path.read-write",
         ])

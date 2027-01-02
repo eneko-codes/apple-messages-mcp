@@ -2,7 +2,7 @@
 
 ## Data rule
 
-No tool modifies or deletes an existing message. `messages_send` sends, and no agent working on this repository sends an Apple event to the real Messages or sends anything to a real person. `messages_export_attachments` only copies into `~/Downloads` and never overwrites.
+No tool modifies or deletes an existing message. `messages_send` sends, and no agent working on this repository sends an Apple event to the real Messages or sends anything to a real person. `messages_export_attachments` only copies into the folder the person chose last and never overwrites.
 
 Tests run against fakes: `FakeMessageStore` and `FakeMessagesScripting` for the tools, `FakeMessagesConnection` for the Apple events, and a database and attachment folders the suite invents in a temporary directory. Never the owner's real conversations.
 
@@ -24,7 +24,7 @@ A conversation is named by its label (the group name, else its participants' add
 
 A participant is reached as `account[id].participant[name handle]`, the one shape measured to read its own id back; the handle and the account come from one reading of the application's participants, and the event goes only if the `ID` read back equals the id asked for. A chat is reached by `get` by index. `every participant of account[id]` fails with -10000, so a participant listing narrowed to an account keeps the rows whose account has that id.
 
-A file to send is checked in `MessageTools.sendableFile` before any event: after following Finder aliases (`FinderAlias.swift`, an original outside these folders counts as unreadable) and resolving links it must be a regular file with one link inside `~/Downloads` or `~/Library/Messages/Attachments`, because Messages reads it outside this server's sandbox.
+A file to send is checked in `MessageTools.sendableFile` before any event: after following Finder aliases (`FinderAlias.swift`, an original outside these folders counts as unreadable) and resolving links it must be a regular file with one link inside a folder the person chose or `~/Library/Messages/Attachments`, because Messages reads it outside this server's sandbox.
 
 The send has never been run against Messages, and the receipt says that delivery was not read back.
 
@@ -38,9 +38,11 @@ A row clips a message's text to `Configuration.textWidth` and its notice names `
 
 ## Export
 
-`AttachmentExporter` resolves links in the attachment path and in the attachments folder, requires the source to lie inside it and be a regular file, and reports a file that is not there as not on this Mac. The copy goes first to a hidden, UUID-named file in Downloads whose size is compared with the source's, then `FileManager.moveItem`, which refuses an existing file, moves it to its name with ` 2`, ` 3` before the extension when taken. On any failure only the hidden file is removed.
+`AttachmentExporter` resolves links in the attachment path and in the attachments folder, requires the source to lie inside it and be a regular file, and reports a file that is not there as not on this Mac. The copy goes first to a hidden, UUID-named file in the folder chosen last whose size is compared with the source's, then `FileManager.moveItem`, which refuses an existing file, moves it to its name with ` 2`, ` 3` before the extension when taken. On any failure only the hidden file is removed.
 
 ## Access
+
+The folders for sending and exporting are the person's choice: `ChosenFolders` opens the panel, keeps the bookmarks and reopens them, and no code or entitlement names one. Ask it for its `paths` and `destination` on each call, because a folder can be chosen while the server runs.
 
 The entitlements name `chat.db`, its `-wal` and `-shm` files and the `Attachments/` folder, not `~/Library/Messages/`. `ManifestTests` ties them to the paths the code opens. An ad hoc signed probe built from this source, with the same shapes under a folder of its own, read the database through its write-ahead log, read and copied an attachment, and was refused a sibling file, a sibling folder and a write.
 

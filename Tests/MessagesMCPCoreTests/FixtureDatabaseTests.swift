@@ -453,14 +453,14 @@ struct FixtureDatabaseTests {
     private struct ExportArea {
         let root: URL
         let attachments: URL
-        let downloads: URL
+        let chosen: URL
 
         init() throws {
             root = FileManager.default.temporaryDirectory
                 .appendingPathComponent("apple-messages-mcp-export-\(UUID().uuidString)")
             attachments = root.appendingPathComponent("Attachments", isDirectory: true)
-            downloads = root.appendingPathComponent("Downloads", isDirectory: true)
-            for folder in [attachments, downloads] {
+            chosen = root.appendingPathComponent("Chosen", isDirectory: true)
+            for folder in [attachments, chosen] {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             }
         }
@@ -478,7 +478,7 @@ struct FixtureDatabaseTests {
 
     private func exportStore(_ fixture: Fixture, _ area: ExportArea) -> SystemMessageStore {
         SystemMessageStore(
-            databasePath: fixture.path, attachmentsRoot: area.attachments, downloads: area.downloads)
+            databasePath: fixture.path, attachmentsRoot: area.attachments, folders: ChosenFolders(paths: [area.chosen.path], canWrite: true))
     }
 
     private func insertAttachment(
@@ -492,7 +492,7 @@ struct FixtureDatabaseTests {
 
     private let farFuture = Date(timeIntervalSinceNow: 3600)
 
-    @Test("An attachment is copied into Downloads under its own name, and a name that is taken gets a number")
+    @Test("An attachment is copied into the folder chosen last under its own name, and a name that is taken gets a number")
     func exportCopiesAndNumbers() async throws {
         let area = try ExportArea()
         defer { area.remove() }
@@ -510,15 +510,15 @@ struct FixtureDatabaseTests {
         #expect(
             destinations.map { URL(fileURLWithPath: $0).lastPathComponent }
                 == ["photo.heic", "photo 2.heic", "photo 3.heic"])
-        #expect(destinations.allSatisfy { URL(fileURLWithPath: $0).deletingLastPathComponent().path == area.downloads.resolvingSymlinksInPath().path || URL(fileURLWithPath: $0).deletingLastPathComponent().path == area.downloads.path })
-        #expect(try String(contentsOf: area.downloads.appendingPathComponent("photo 2.heic"), encoding: .utf8) == "second")
+        #expect(destinations.allSatisfy { URL(fileURLWithPath: $0).deletingLastPathComponent().path == area.chosen.resolvingSymlinksInPath().path || URL(fileURLWithPath: $0).deletingLastPathComponent().path == area.chosen.path })
+        #expect(try String(contentsOf: area.chosen.appendingPathComponent("photo 2.heic"), encoding: .utf8) == "second")
         #expect(try String(contentsOf: first, encoding: .utf8) == "first")
     }
 
     private func stagingArea() throws -> (exporter: AttachmentExporter, source: URL, area: ExportArea) {
         let area = try ExportArea()
         let source = try area.file("aa/01/GUID-1/photo.heic", "invented bytes")
-        return (AttachmentExporter(attachmentsRoot: area.attachments, downloads: area.downloads), source, area)
+        return (AttachmentExporter(attachmentsRoot: area.attachments), source, area)
     }
 
     private func entries(_ folder: URL) throws -> [String] {
@@ -529,62 +529,62 @@ struct FixtureDatabaseTests {
     func failedCopyKeepsTheExistingFile() throws {
         let (exporter, source, area) = try stagingArea()
         defer { area.remove() }
-        let existing = area.downloads.appendingPathComponent("photo.heic")
+        let existing = area.chosen.appendingPathComponent("photo.heic")
         try Data("mine".utf8).write(to: existing)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: source.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: source.path) }
         #expect(throws: (any Error).self) {
-            _ = try exporter.copy(source, named: "photo.heic", expectedBytes: 14)
+            _ = try exporter.copy(source, into: area.chosen, named: "photo.heic", expectedBytes: 14)
         }
         #expect(try Data(contentsOf: existing) == Data("mine".utf8))
-        #expect(try entries(area.downloads) == ["photo.heic"])
+        #expect(try entries(area.chosen) == ["photo.heic"])
     }
 
-    @Test("A copy that ends short is discarded and nothing is left in Downloads")
+    @Test("A copy that ends short is discarded and nothing is left in the chosen folder")
     func shortCopyIsDiscarded() throws {
         let (exporter, source, area) = try stagingArea()
         defer { area.remove() }
         #expect(throws: AttachmentExporter.ExportError.incomplete(copied: 14, expected: 99)) {
-            _ = try exporter.copy(source, named: "photo.heic", expectedBytes: 99)
+            _ = try exporter.copy(source, into: area.chosen, named: "photo.heic", expectedBytes: 99)
         }
-        #expect(try entries(area.downloads).isEmpty)
+        #expect(try entries(area.chosen).isEmpty)
     }
 
     @Test("A name taken between the copy and the move is never replaced, and the copy takes the next number")
     func nameTakenBetweenStagingAndMove() throws {
         let (exporter, source, area) = try stagingArea()
         defer { area.remove() }
-        let intruder = area.downloads.appendingPathComponent("photo.heic")
-        let destination = try exporter.copy(source, named: "photo.heic", expectedBytes: 14) {
+        let intruder = area.chosen.appendingPathComponent("photo.heic")
+        let destination = try exporter.copy(source, into: area.chosen, named: "photo.heic", expectedBytes: 14) {
             try? Data("intruder".utf8).write(to: intruder)
         }
         #expect(destination.lastPathComponent == "photo 2.heic")
         #expect(try Data(contentsOf: intruder) == Data("intruder".utf8))
         #expect(try Data(contentsOf: destination) == Data("invented bytes".utf8))
-        #expect(try entries(area.downloads) == ["photo 2.heic", "photo.heic"])
+        #expect(try entries(area.chosen) == ["photo 2.heic", "photo.heic"])
     }
 
     @Test("After a successful copy no private file remains")
     func noPrivateFileAfterSuccess() throws {
         let (exporter, source, area) = try stagingArea()
         defer { area.remove() }
-        _ = try exporter.copy(source, named: "photo.heic", expectedBytes: 14)
-        #expect(try entries(area.downloads) == ["photo.heic"])
+        _ = try exporter.copy(source, into: area.chosen, named: "photo.heic", expectedBytes: 14)
+        #expect(try entries(area.chosen) == ["photo.heic"])
     }
 
-    @Test("An existing file in Downloads is never overwritten")
+    @Test("An existing file in the chosen folder is never overwritten")
     func exportNeverOverwrites() async throws {
         let area = try ExportArea()
         defer { area.remove() }
         let fixture = try filtered()
         let source = try area.file("aa/01/GUID-1/note.txt", "new")
         try insertAttachment(fixture, id: 11, path: source.path, name: "note.txt")
-        let existing = area.downloads.appendingPathComponent("note.txt")
+        let existing = area.chosen.appendingPathComponent("note.txt")
         try Data("mine".utf8).write(to: existing)
 
         _ = try await exportStore(fixture, area).exportAttachments(attachmentIDs: [11], deadline: farFuture)
         #expect(try String(contentsOf: existing, encoding: .utf8) == "mine")
-        #expect(try String(contentsOf: area.downloads.appendingPathComponent("note 2.txt"), encoding: .utf8) == "new")
+        #expect(try String(contentsOf: area.chosen.appendingPathComponent("note 2.txt"), encoding: .utf8) == "new")
     }
 
     @Test("Files that are not on this Mac, unknown ids and files outside the attachments folder are reported and not copied")
@@ -618,7 +618,7 @@ struct FixtureDatabaseTests {
             }
         }
         #expect(results.map { kind($0.outcome) } == ["notOnThisMac", "notOnThisMac", "refused", "refused", "refused", "refused", "unknownID"])
-        #expect(try FileManager.default.contentsOfDirectory(atPath: area.downloads.path).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: area.chosen.path).isEmpty)
     }
 
     @Test("A deadline that has passed copies nothing and names every id as not reached")
@@ -631,20 +631,33 @@ struct FixtureDatabaseTests {
         let results = try await exportStore(fixture, area)
             .exportAttachments(attachmentIDs: [11], deadline: Date(timeIntervalSinceNow: -1))
         #expect(results.map(\.outcome) == [.notReached])
-        #expect(try FileManager.default.contentsOfDirectory(atPath: area.downloads.path).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: area.chosen.path).isEmpty)
     }
 
-    @Test("A missing Downloads folder is reported before anything is read")
-    func exportNeedsDownloads() async throws {
+    @Test("A missing chosen folder is reported before anything is read")
+    func exportNeedsTheChosenFolder() async throws {
         let area = try ExportArea()
         defer { area.remove() }
-        try FileManager.default.removeItem(at: area.downloads)
-        await #expect(throws: ToolError.downloadsMissing(path: area.downloads.path)) {
+        try FileManager.default.removeItem(at: area.chosen)
+        await #expect(throws: ToolError.chosenFolderMissing(path: area.chosen.path)) {
             _ = try await exportStore(try filtered(), area).exportAttachments(attachmentIDs: [1], deadline: farFuture)
         }
     }
 
-    @Test("A stored name cannot place a copy outside Downloads")
+    @Test("With no folder chosen nothing is read and the error names the tool that opens the panel")
+    func exportNeedsAChoice() async throws {
+        let area = try ExportArea()
+        defer { area.remove() }
+        let store = SystemMessageStore(
+            databasePath: try filtered().path, attachmentsRoot: area.attachments,
+            folders: ChosenFolders(paths: [], canWrite: true))
+        await #expect(throws: ToolError.noFolderChosen) {
+            _ = try await store.exportAttachments(attachmentIDs: [1], deadline: farFuture)
+        }
+        #expect(ToolError.noFolderChosen.message.contains("messages_choose_folder"))
+    }
+
+    @Test("A stored name cannot place a copy outside the chosen folder")
     func exportNamesAreSafe() {
         #expect(AttachmentExporter.fileName("../../etc/passwd", fallback: "x") == "passwd")
         #expect(AttachmentExporter.fileName("..", fallback: "fallback.bin") == "fallback.bin")

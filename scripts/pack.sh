@@ -25,8 +25,6 @@ ARCHS="$(lipo -archs "$BINARY")"
 echo "==> Checking the embedded Info.plist survived linking"
 otool -P "$BINARY" | grep -q "NSAppleEventsUsageDescription" \
   || { echo "!! Info.plist missing from $BINARY" >&2; exit 1; }
-otool -P "$BINARY" | grep -q "NSDownloadsFolderUsageDescription" \
-  || { echo "!! NSDownloadsFolderUsageDescription missing from $BINARY" >&2; exit 1; }
 
 echo "==> Staging bundle"
 STAGE="$ROOT/extension"
