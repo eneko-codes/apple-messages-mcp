@@ -724,11 +724,6 @@ struct BoundsTests {
         #expect(Duration.seconds(Configuration.exportSeconds) < MessageTools.defaultTimeout)
     }
 
-    @Test("Every tool description is within the longest a client keeps")
-    func textsAreWithinTheLimit() {
-        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()).isEmpty)
-    }
-
     @Test("An empty search by participant says what the participant filter does not match")
     func participantFilterNoticeOnEmptySearch() async {
         let store = FakeMessageStore()

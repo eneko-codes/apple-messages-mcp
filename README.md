@@ -41,11 +41,7 @@ Of your own folders it reaches only the ones you choose, in the macOS folder pan
 - It sends a file only from a chosen folder or from `~/Library/Messages/Attachments`. A call for a file elsewhere sends nothing and says to call `messages_choose_folder`, which opens the panel at that file's folder.
 - The choice is kept in the server's own sandbox container as a security-scoped bookmark and holds after a restart. To withdraw every choice, delete `chosen-folders.plist` from `~/Library/Containers/codes.eneko.apple-messages-mcp/Data/Library/Application Support` and restart Claude.
 
-macOS never asks for access to another app's protected data. Open System Settings → Privacy & Security → Files & Folders, add the server's binary, and inside its entry add the folder `~/Library/Messages`; it takes effect at once. Before macOS 27.3 only Full Disk Access exists, and it needs Claude restarted. `messages_status` and the error of a tool that needs it name the exact binary, which lives at
-
-```
-~/Library/Application Support/Claude/Claude Extensions/local.mcpb.eneko-codes.apple-messages-mcp/server/apple-messages-mcp
-```
+macOS never asks for access to another app's protected data. Open System Settings → Privacy & Security → Files & Folders, add the server's binary, and inside its entry add the folder `~/Library/Messages`; it takes effect at once. `messages_status` prints the exact path of the binary to add. Do not add it to Full Disk Access, which opens the whole disk.
 
 ## Log
 
@@ -53,7 +49,7 @@ Every call is logged, reads included, to `~/Library/Logs/codes.eneko.mcp/apple-m
 
 ## Install and build
 
-Requirements: macOS 27.0 or later, Swift 6.0 or later (Xcode 27 ships it) and a code signing identity.
+Requirements: macOS 27.3 or later, Swift 6.0 or later (Xcode 27.3 or later ships it) and a code signing identity.
 
 Run `./scripts/pack.sh` from the repository folder. It checks that Scripting Bridge is not used, builds the release binary for Apple silicon, takes the icon from the Messages installed on this Mac (the icon is never committed), signs the binary with the entitlements, checks the sandbox and the tools, and writes `dist/apple-messages-mcp.mcpb`. Set `MCPB_SIGN_IDENTITY` to the name or hash of your Developer ID Application certificate; unset, it signs ad hoc and macOS asks for permission again after every rebuild. Then open `dist/apple-messages-mcp.mcpb` with Claude Desktop.
 
@@ -66,7 +62,7 @@ The tests run against in-memory fakes, a fake of Messages' Apple events and a da
 
 ## Known limits
 
-- **Not run against Messages.** No Apple event was sent to Messages by the 1.0 code: the four listings, the names read beside ids, the send, the lookup of a participant or chat by id, the Automation consent flow and the export with the real folders on the signed binary are written from the scripting dictionary and from read-only probes of an earlier build, and are unverified as a whole. Whether a send reaches a participant it lists is unverified.
+- **Not run against Messages.** No Apple event was sent to the real Messages: the four listings, the names read beside ids, the send, the lookup of a participant or chat by id, the Automation consent flow and the export with the real folders on the signed binary are written from the scripting dictionary and from read-only probes of an earlier build, and are unverified as a whole. Whether a send reaches a participant it lists is unverified.
 - **Measured by those probes.** `service type of every account` fails as a whole (-10000) and, one account at a time, for some accounts; a column that fails as a whole is read element by element, and a property that still cannot be read shows in the row's `unread` object with the Apple event error number. `ID of every participant of account[id]` fails with -10000, so `messages_list_participants` with `account_id` reads the application's participants with their accounts and keeps those whose account has that id. A participant was reached by `account[id].participant[name handle]` and by index in the application, which can name another person if the list changes, so only the first is used; a chat was reached by `get` by index.
 - **A send reaches only what Messages lists.** It cannot address a new number, start a group or report delivery, and the receipt says that delivery was not read back. The id must name exactly one participant or chat, and `expected_name` must be its present name, or nothing is sent. A send is one event, never repeated; after a time-out or an error reply the result says the message may have been sent.
 - **The recipient's name is read before the send.** It is the `name` Messages shows; for a participant without one, its `handle`; for a chat without one, the names of its participants (else their handles) joined with `, `.
@@ -79,7 +75,7 @@ The tests run against in-memory fakes, a fake of Messages' Apple events and a da
 - **Each page is a new read.** A message that arrives between two calls moves every row of a thread one place down, so the next page can repeat a row. A message written a moment ago can be missing: a transaction Messages has not committed is not visible.
 - **Offloaded attachments are reported, not copied.** Older attachments move to iCloud and leave their database row with no file on disk; the export names their ids. Export copies from `~/Library/Messages/Attachments` only, after resolving links. Whether macOS marks a copy as downloaded is unverified.
 - **Access to the folder cannot be requested from here.** The server can only detect the failure and name the fix.
-- **Run with invented files.** An ad hoc signed probe built from this source, with entitlements of the same shapes under a folder of its own, read a database through its write-ahead log, read and copied an attachment, and was refused a sibling file, a sibling folder and a write. The signed server itself was only asked for `initialize`, `tools/list` and calls refused for their arguments.
+- **Run with invented files.** An ad hoc signed probe built from this source, with entitlements of the same shapes under a folder of its own, read a database through its write-ahead log, read and copied an attachment, and was refused a sibling file, a sibling folder and a write. The installed server has listed conversations of a real history on macOS 27.3 with only `~/Library/Messages` granted; the other history tools ran against invented databases.
 
 ## Licence
 
