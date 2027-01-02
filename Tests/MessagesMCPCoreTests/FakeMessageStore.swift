@@ -142,7 +142,7 @@ final class FakeMessageStore: MessageStore, @unchecked Sendable {
         return attachmentIDs.map {
             AttachmentExportResult(
                 attachmentID: $0, name: "invented-\($0).heic",
-                outcome: .exported(destination: "/Users/user/Downloads/invented-\($0).heic"))
+                outcome: .exported(destination: "/Users/user/Work/invented-\($0).heic"))
         }
     }
 }

@@ -115,6 +115,7 @@ public struct Format: Sendable {
     }
 
     public func status(
+        folders: ChosenFolders,
         _ status: StoreStatus, scripting: ScriptingAvailability, binaryPath: String
     ) -> String {
         var lines = ["apple-messages-mcp \(MessagesMCPServer.version)"]
@@ -146,6 +147,10 @@ public struct Format: Sendable {
             ]))
 
         lines.append("")
+        lines.append("FILES · to send, and attachments to export")
+        lines.append("  \(folders.summary) messages_choose_folder lets the person choose one.")
+
+        lines.append("")
         lines.append("LIMITS")
         func page(_ fallback: Int, _ range: ClosedRange<Int>) -> String {
             "\(fallback) by default, \(range.upperBound) at most"
@@ -159,7 +164,7 @@ public struct Format: Sendable {
                 ("text shown per message", "\(Configuration.textWidth) characters"),
                 ("scan ceiling", "\(Configuration.scanLimit) messages per search"),
                 ("max send length", "\(Configuration.maximumSendCharacters) characters"),
-                ("attachments per export", "\(Configuration.maximumExportIDs) at most, copied into ~/Downloads"),
+                ("attachments per export", "\(Configuration.maximumExportIDs) at most"),
                 ("call deadline", "\(MessageTools.defaultTimeout.components.seconds) seconds"),
             ]))
 
@@ -400,7 +405,7 @@ public struct Format: Sendable {
             }
         }
         let copied = results.filter { if case .exported = $0.outcome { true } else { false } }.count
-        return "Copied \(copied) of \(results.count) into ~/Downloads, never over an existing file.\n\n"
+        return "Copied \(copied) of \(results.count), never over an existing file.\n\n"
             + lines.joined(separator: "\n")
     }
 

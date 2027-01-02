@@ -4,18 +4,20 @@ public struct SystemMessageStore: MessageStore {
 
     private let databasePath: String
     private let exporter: AttachmentExporter
+    private let folders: ChosenFolders
 
     public static var defaultDatabasePath: String { ChatDatabase.defaultPath }
 
-    public init(databasePath: String = SystemMessageStore.defaultDatabasePath) {
+    public init(databasePath: String = SystemMessageStore.defaultDatabasePath, folders: ChosenFolders = .shared) {
         self.init(
             databasePath: databasePath, attachmentsRoot: AttachmentExporter.defaultAttachmentsRoot,
-            downloads: AttachmentExporter.defaultDownloads)
+            folders: folders)
     }
 
-    init(databasePath: String, attachmentsRoot: URL, downloads: URL) {
+    init(databasePath: String, attachmentsRoot: URL, folders: ChosenFolders) {
         self.databasePath = databasePath
-        self.exporter = AttachmentExporter(attachmentsRoot: attachmentsRoot, downloads: downloads)
+        self.exporter = AttachmentExporter(attachmentsRoot: attachmentsRoot)
+        self.folders = folders
     }
 
     public func access() -> DatabaseAccess {
@@ -150,11 +152,10 @@ public struct SystemMessageStore: MessageStore {
     public func exportAttachments(attachmentIDs: [Int64], deadline: Date) async throws
         -> [AttachmentExportResult]
     {
+        guard let folder = folders.destination else { throw ToolError.noFolderChosen }
         var isDirectory: ObjCBool = false
-        guard
-            FileManager.default.fileExists(
-                atPath: exporter.downloads.path, isDirectory: &isDirectory), isDirectory.boolValue
-        else { throw ToolError.downloadsMissing(path: exporter.downloads.path) }
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue
+        else { throw ToolError.chosenFolderMissing(path: folder.path) }
 
         let database = try open()
         let found = try database.read { try database.attachments(attachmentIDs: attachmentIDs) }
@@ -168,7 +169,7 @@ public struct SystemMessageStore: MessageStore {
                 continue
             }
             let outcome: AttachmentExportOutcome =
-                Date() < deadline ? exporter.export(record) : .notReached
+                Date() < deadline ? exporter.export(record, into: folder) : .notReached
             results.append(
                 AttachmentExportResult(
                     attachmentID: identifier, name: record.transferName, outcome: outcome))

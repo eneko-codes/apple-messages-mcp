@@ -9,19 +9,21 @@ struct MessageToolsTests {
     private func output(
         _ name: String, _ arguments: [String: Value] = [:],
         store: FakeMessageStore = FakeMessageStore(),
-        scripting: FakeMessagesScripting = FakeMessagesScripting(), home: URL = UserHome.url
+        scripting: FakeMessagesScripting = FakeMessagesScripting(), home: URL = UserHome.url,
+        folders: ChosenFolders = ChosenFolders(paths: [], canWrite: true)
     ) async -> ToolOutput {
         let tools = MessageTools(
-            store: store, scripting: scripting, calendar: Fixtures.calendar, home: home)
+            store: store, scripting: scripting, calendar: Fixtures.calendar, home: home, folders: folders)
         return await tools.handle(.init(name: name, arguments: arguments))
     }
 
     private func call(
         _ name: String, _ arguments: [String: Value] = [:],
         store: FakeMessageStore = FakeMessageStore(),
-        scripting: FakeMessagesScripting = FakeMessagesScripting(), home: URL = UserHome.url
+        scripting: FakeMessagesScripting = FakeMessagesScripting(), home: URL = UserHome.url,
+        folders: ChosenFolders = ChosenFolders(paths: [], canWrite: true)
     ) async -> (text: String, isError: Bool) {
-        let result = await output(name, arguments, store: store, scripting: scripting, home: home)
+        let result = await output(name, arguments, store: store, scripting: scripting, home: home, folders: folders)
         guard case .text(let text) = result.content.first else {
             return ("(no text content)", true)
         }
@@ -94,7 +96,7 @@ struct MessageToolsTests {
     @Test("Only messages_send and messages_export_attachments are marked as writes, and only the send is destructive and outward-facing")
     func annotationsAreHonest() {
         for tool in ToolCatalog.all() {
-            let writes = [ToolCatalog.sendName, ToolCatalog.exportName].contains(tool.name)
+            let writes = [ToolCatalog.sendName, ToolCatalog.exportName, "messages_choose_folder"].contains(tool.name)
             let sends = tool.name == ToolCatalog.sendName
             #expect(tool.annotations.readOnlyHint == !writes, "\(tool.name) is mis-annotated")
             #expect(tool.annotations.destructiveHint == sends, "\(tool.name) is mis-annotated")
@@ -395,19 +397,21 @@ struct MessageToolsTests {
         #expect(scripting.sent.first?.content == .text("hello"))
     }
 
-    @Test("A text can go to a chat, and a file of Downloads can go to either")
+    @Test("A text can go to a chat, and a file of a chosen folder can go to either")
     func sendToChatsAndFiles() async throws {
         let scripting = FakeMessagesScripting()
-        let home = try invented(["Downloads", "Documents"])
+        let home = try invented(["Work", "Documents"])
         defer { try? FileManager.default.removeItem(at: home) }
+        let folders = ChosenFolders(
+            paths: [home.appendingPathComponent("Work").resolvingSymlinksInPath().path], canWrite: true)
         let chat = await call(
             ToolCatalog.sendName,
             ["chat_id": "chat1", "text": "hi all", "expected_name": "Invented recipient", "confirm": true],
-            scripting: scripting, home: home)
+            scripting: scripting, home: home, folders: folders)
         #expect(!chat.isError)
         #expect(line("to", in: chat.text) == "Invented recipient (chat chat1)")
 
-        let file = home.appendingPathComponent("Downloads/invented.txt").resolvingSymlinksInPath()
+        let file = home.appendingPathComponent("Work/invented.txt").resolvingSymlinksInPath()
         try Data("invented".utf8).write(to: file)
         let outside = home.appendingPathComponent("Documents/invented.txt")
         try Data("invented".utf8).write(to: outside)
@@ -415,21 +419,21 @@ struct MessageToolsTests {
         let sent = await call(
             ToolCatalog.sendName,
             ["participant_id": "p1", "file": .string(file.path), "expected_name": "Invented recipient", "confirm": true],
-            scripting: scripting, home: home)
+            scripting: scripting, home: home, folders: folders)
         #expect(!sent.isError)
         #expect(line("file", in: sent.text) == file.path)
         #expect(scripting.sent.last?.content == .file(path: file.path))
         #expect(scripting.sent.count == 2)
 
         let bad = [
-            home.appendingPathComponent("Downloads").path, home.appendingPathComponent("Downloads/absent.txt").path,
+            home.appendingPathComponent("Work").path, home.appendingPathComponent("Work/absent.txt").path,
             "relative.txt", outside.path,
         ]
         for path in bad {
             let refused = await output(
                 ToolCatalog.sendName,
                 ["participant_id": "p1", "file": .string(path), "expected_name": "Invented recipient", "confirm": true],
-                scripting: scripting, home: home)
+                scripting: scripting, home: home, folders: folders)
             #expect(refused.isError, "\(path)")
             #expect(refused.text.contains("Nothing was sent."), "\(path)")
             #expect(refused.failure?.hasPrefix("ToolError.") == true, "\(path)")
@@ -591,15 +595,15 @@ struct MessageToolsTests {
     func exportReports() async {
         let store = stocked()
         store.exportResultsValue = [
-            AttachmentExportResult(attachmentID: 99, name: "photo.heic", outcome: .exported(destination: "/Users/user/Downloads/photo.heic")),
+            AttachmentExportResult(attachmentID: 99, name: "photo.heic", outcome: .exported(destination: "/Users/user/Work/photo.heic")),
             AttachmentExportResult(attachmentID: 100, name: "old.heic", outcome: .notOnThisMac(reason: "the file is not on this Mac")),
             AttachmentExportResult(attachmentID: 101, name: nil, outcome: .unknownID),
         ]
         let (text, isError) = await call(ToolCatalog.exportName, ["attachment_ids": [99, 100, 101, 99]], store: store)
         #expect(!isError)
         #expect(store.exportedIDs == [[99, 100, 101]])
-        #expect(text.hasPrefix("Copied 1 of 3 into ~/Downloads, never over an existing file."))
-        #expect(text.contains("attachment 99 (photo.heic): copied to /Users/user/Downloads/photo.heic"))
+        #expect(text.hasPrefix("Copied 1 of 3, never over an existing file."))
+        #expect(text.contains("attachment 99 (photo.heic): copied to /Users/user/Work/photo.heic"))
         #expect(text.contains("attachment 100 (old.heic): NOT COPIED, the file is not on this Mac"))
         #expect(text.contains("attachment 101: NOT COPIED, the database holds no attachment with this id"))
     }
@@ -620,7 +624,7 @@ struct MessageToolsTests {
     func exportNamesUnreached() async {
         let store = stocked()
         store.exportResultsValue = [
-            AttachmentExportResult(attachmentID: 5, name: "a", outcome: .exported(destination: "/Users/user/Downloads/a")),
+            AttachmentExportResult(attachmentID: 5, name: "a", outcome: .exported(destination: "/Users/user/Work/a")),
             AttachmentExportResult(attachmentID: 6, name: "b", outcome: .notReached),
         ]
         let (text, _) = await call(ToolCatalog.exportName, ["attachment_ids": [5, 6]], store: store)
@@ -644,36 +648,40 @@ struct MessageToolsTests {
         #expect(text.contains("Pass offset="))
     }
 
-    @Test("A send carries a file of Downloads or of the attachments folder and nothing else, whatever the link")
-    func sendableFilesAreTwoFolders() throws {
-        let home = try invented(["Downloads", "Library/Messages/Attachments/aa", "Documents"])
+    @Test("A send carries a file of a chosen folder or of the attachments folder and nothing else, whatever the link")
+    func sendableFilesAreChosenOrAttachments() throws {
+        let home = try invented(["Work", "Library/Messages/Attachments/aa", "Documents"])
         defer { try? FileManager.default.removeItem(at: home) }
         let root = home.resolvingSymlinksInPath()
-        let download = root.appendingPathComponent("Downloads/invented.txt")
+        let folders = ChosenFolders(paths: [root.appendingPathComponent("Work").path], canWrite: true)
+        let chosen = root.appendingPathComponent("Work/invented.txt")
         let attachment = root.appendingPathComponent("Library/Messages/Attachments/aa/invented.txt")
         let database = root.appendingPathComponent("Library/Messages/chat.db")
         let document = root.appendingPathComponent("Documents/invented.txt")
-        for file in [download, attachment, database, document] { try Data("invented".utf8).write(to: file) }
+        for file in [chosen, attachment, database, document] { try Data("invented".utf8).write(to: file) }
 
-        let inward = root.appendingPathComponent("Downloads/inward.txt")
-        try FileManager.default.createSymbolicLink(at: inward, withDestinationURL: download)
-        let outward = root.appendingPathComponent("Downloads/outward.txt")
+        let inward = root.appendingPathComponent("Work/inward.txt")
+        try FileManager.default.createSymbolicLink(at: inward, withDestinationURL: chosen)
+        let outward = root.appendingPathComponent("Work/outward.txt")
         try FileManager.default.createSymbolicLink(at: outward, withDestinationURL: document)
-        let toDatabase = root.appendingPathComponent("Downloads/database.txt")
+        let toDatabase = root.appendingPathComponent("Work/database.txt")
         try FileManager.default.createSymbolicLink(at: toDatabase, withDestinationURL: database)
-        let hard = root.appendingPathComponent("Downloads/hard.txt")
+        let hard = root.appendingPathComponent("Work/hard.txt")
         try FileManager.default.linkItem(at: document, to: hard)
 
-        #expect(try MessageTools.sendableFile(download.path, home: home) == download.path)
-        #expect(try MessageTools.sendableFile(attachment.path, home: home) == attachment.path)
-        #expect(try MessageTools.sendableFile(inward.path, home: home) == download.path)
-        let folder = root.appendingPathComponent("Downloads")
-        for refused in [document, database, outward, toDatabase, hard, folder, root.appendingPathComponent("Downloads/absent")] {
+        #expect(try MessageTools.sendableFile(chosen.path, home: home, folders: folders) == chosen.path)
+        #expect(try MessageTools.sendableFile(attachment.path, home: home, folders: folders) == attachment.path)
+        #expect(try MessageTools.sendableFile(inward.path, home: home, folders: folders) == chosen.path)
+        let none = ChosenFolders(paths: [], canWrite: true)
+        #expect(try MessageTools.sendableFile(attachment.path, home: home, folders: none) == attachment.path)
+        #expect(throws: ToolError.self) { try MessageTools.sendableFile(chosen.path, home: home, folders: none) }
+        let folder = root.appendingPathComponent("Work")
+        for refused in [document, database, outward, toDatabase, hard, folder, root.appendingPathComponent("Work/absent")] {
             #expect(throws: ToolError.self, "\(refused.lastPathComponent)") {
-                try MessageTools.sendableFile(refused.path, home: home)
+                try MessageTools.sendableFile(refused.path, home: home, folders: folders)
             }
         }
-        #expect(throws: ToolError.self) { try MessageTools.sendableFile("Downloads/invented.txt", home: home) }
+        #expect(throws: ToolError.self) { try MessageTools.sendableFile("Work/invented.txt", home: home, folders: folders) }
     }
 
     @Test("A dictionary listing pages, says when the offset is past its end, and an account narrows chats and participants")
@@ -746,13 +754,13 @@ struct MessageToolsTests {
         store.exportResultsValue = [
             AttachmentExportResult(attachmentID: 1, name: "a.txt", outcome: .refused(reason: "its path is not a regular file")),
             AttachmentExportResult(attachmentID: 2, name: "b.txt", outcome: .failed(reason: "disk full")),
-            AttachmentExportResult(attachmentID: 3, name: "c.txt", outcome: .exported(destination: "/Users/user/Downloads/c.txt")),
+            AttachmentExportResult(attachmentID: 3, name: "c.txt", outcome: .exported(destination: "/Users/user/Work/c.txt")),
         ]
         let (text, isError) = await call(ToolCatalog.exportName, ["attachment_ids": [1, 2, 3]], store: store)
         #expect(!isError)
-        #expect(text.hasPrefix("Copied 1 of 3 into ~/Downloads"))
+        #expect(text.hasPrefix("Copied 1 of 3, never over an existing file."))
         #expect(text.contains("attachment 1 (a.txt): REFUSED, its path is not a regular file"))
         #expect(text.contains("attachment 2 (b.txt): FAILED, disk full"))
-        #expect(text.contains("attachment 3 (c.txt): copied to /Users/user/Downloads/c.txt"))
+        #expect(text.contains("attachment 3 (c.txt): copied to /Users/user/Work/c.txt"))
     }
 }
