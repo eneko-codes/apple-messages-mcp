@@ -317,12 +317,10 @@ public enum ToolError: Error, Equatable {
     }
 
     static let grantSteps = """
-          macOS 27.3 or later: System Settings → Privacy & Security → Files & Folders → + →
+          System Settings → Privacy & Security → Files & Folders → + →
           add "apple-messages-mcp". Then, inside its entry, + → add only this folder:
           ~/Library/Messages
-          It takes effect at once.
-          Earlier versions: Full Disk Access → + → add "apple-messages-mcp" and restart Claude
-          Desktop; they can only grant the whole disk.
+          It takes effect at once. Full Disk Access is not needed: it would open the whole disk.
         """
 
     static func accessMessage(_ access: DatabaseAccess) -> String {
@@ -340,9 +338,8 @@ public enum ToolError: Error, Equatable {
 
                 \(Self.grantSteps)
 
-                The binary to add is the one Claude Desktop runs, under
-                  ~/Library/Application Support/Claude/Claude Extensions/
-                Call messages_status to print the exact path this process was launched from.
+                The binary to add is the one this process was launched from: messages_status
+                prints its exact path.
                 """
 
         case .missing(let path):

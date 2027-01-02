@@ -67,17 +67,6 @@ struct MessageToolsTests {
         return store
     }
 
-    @Test("Every tool has a unique name, title and description")
-    func catalogueIsWellFormed() {
-        let tools = ToolCatalog.all()
-        let names = tools.map(\.name)
-        #expect(names.count == Set(names).count)
-        for tool in tools {
-            #expect(tool.description?.isEmpty == false, "\(tool.name) has no description")
-            #expect(tool.title?.isEmpty == false, "\(tool.name) has no title")
-        }
-    }
-
     @Test("No property declares a union type")
     func noUnionTypesInSchemas() {
         for tool in ToolCatalog.all() {

@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "apple-messages-mcp",
-    platforms: [.macOS("27.0")],
+    platforms: [.macOS("27.3")],
     targets: [
         .target(name: "MessagesMCPCore"),
         .executableTarget(

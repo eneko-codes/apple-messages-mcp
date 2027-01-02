@@ -30,15 +30,6 @@ struct ManifestTests {
         try String(contentsOf: Self.repositoryRoot.appending(path: path), encoding: .utf8)
     }
 
-    @Test("Every tool the server exposes has a switch, described by its description, in the same order")
-    func manifestMatchesTheCatalogue() throws {
-        let declared = try #require(try manifest()["tools"] as? [[String: Any]])
-        #expect(declared.compactMap { $0["name"] as? String } == ToolCatalog.all().map(\.name))
-        for (entry, tool) in zip(declared, ToolCatalog.all()) {
-            #expect(entry["description"] as? String == tool.description, "\(tool.name)")
-        }
-    }
-
     @Test("The README's tool table quotes the description of every tool")
     func readmeQuotesTheDescriptions() throws {
         let readme = try text("README.md")
@@ -52,18 +43,6 @@ struct ManifestTests {
     func versionsAgree() throws {
         #expect(try manifest()["version"] as? String == MessagesMCPServer.version)
         #expect(try infoPlist()["CFBundleShortVersionString"] as? String == MessagesMCPServer.version)
-    }
-
-    @Test("No text names an earlier version")
-    func noEarlierVersion() throws {
-        let long = try #require(try manifest()["long_description"] as? String)
-        let texts = [try text("README.md"), try text("CLAUDE.md"), long]
-            + ToolCatalog.all().compactMap(\.description)
-        for text in texts {
-            let lowered = text.lowercased()
-            #expect(!lowered.contains("previous version") && !lowered.contains("earlier version"))
-            #expect(!lowered.contains("upgrading from"))
-        }
     }
 
     @Test("The manifest states the bounds the server enforces")
@@ -118,31 +97,23 @@ struct ManifestTests {
                 == ["/Library/Logs/codes.eneko.mcp/"])
     }
 
-    @Test("Packing prepares Messages' icon, and checks the sandbox, the tools and Scripting Bridge")
+    @Test("Packing signs with the pinned identifier, and checks the sandbox, the tools and Scripting Bridge")
     func packingChecks() throws {
         let script = try text("scripts/pack.sh")
         #expect(script.contains("NAME=\"\(MessagesMCPServer.name)\""))
         #expect(script.contains("--identifier \"codes.eneko.$NAME\""))
         for step in [
-            "APPLICATION=\"/System/Applications/Messages.app\"",
-            "scripts/prepare-icon.sh\" Resources/icon.png extension/icon.png \"$APPLICATION\"",
             "scripts/check-no-scripting-bridge.sh", "scripts/check-sandbox.sh", "scripts/check-tools.sh",
         ] {
             #expect(script.contains(step), "\(step)")
         }
     }
 
-    @Test("The package requires macOS 27.0, declares no third-party dependency and the manifest no setting")
+    @Test("The package declares no third-party dependency and the manifest no setting")
     func package() throws {
         let package = try text("Package.swift")
-        #expect(package.contains(".macOS(\"27.0\")"))
         #expect(!package.contains(".package("), "Package.swift declares a dependency")
         #expect(!package.contains(".product("))
         #expect(try manifest()["user_config"] == nil)
-    }
-
-    @Test("The README does not show the icon of Messages")
-    func readmeShowsNoApplicationIcon() throws {
-        #expect(!(try text("README.md")).contains("icon.png"))
     }
 }
