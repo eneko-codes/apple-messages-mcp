@@ -3,7 +3,7 @@ import Foundation
 public enum MessagesMCPServer {
 
     public static let name = "apple-messages-mcp"
-    public static let version = "3.1.0"
+    public static let version = "4.0.0"
 
     public static func run(
         store: any MessageStore = SystemMessageStore(),
