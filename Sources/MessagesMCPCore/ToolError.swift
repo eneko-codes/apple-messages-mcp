@@ -37,6 +37,7 @@ public enum ToolError: Error, Equatable {
     case storeFailure(String)
     case unknownTool(String)
     case timedOut(seconds: Double, effect: TimeoutEffect)
+    case aliasNotFollowed(FinderAlias.Problem)
 
     static func detail(_ text: String) -> String {
         let width = Configuration.errorDetailWidth
@@ -242,6 +243,9 @@ public enum ToolError: Error, Equatable {
 
         case .storeFailure(let detail):
             return "The Messages database returned an error: \(Self.detail(detail))"
+
+        case .aliasNotFollowed(let problem):
+            return FinderAlias.explanation(of: problem, chooser: "messages" + ChosenFolders.toolSuffix)
 
         case .unknownTool(let name):
             return "'\(ToolStandard.echo(name))' is not a tool of this server."

@@ -32,7 +32,7 @@ Each tool is its own permission switch in Claude. Sending requires `confirm=true
 
 It controls Messages and no other application. The first call that sends Messages an Apple event makes macOS ask "apple-messages-mcp wants to control Messages"; the grant is kept under System Settings → Privacy & Security → Automation. `messages_status` reports the state without sending an event and without asking.
 
-It reads the Messages database, `chat.db` with its `-wal` and `-shm` files, and the `Attachments` folder of Messages, read-only. The entitlements name those files and that folder, not `~/Library/Messages`, and no folder of yours. It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
+It reads the Messages database, `chat.db` with its `-wal` and `-shm` files, and the `Attachments` folder of Messages, read-only. The entitlements name those files and that folder, not `~/Library/Messages`, and no folder of yours. A Finder alias given as that file is followed to its original, which the same rule applies to, and the result says so. It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
 
 Of your own folders it reaches only the ones you choose, in the macOS folder panel that `messages_choose_folder` opens.
 

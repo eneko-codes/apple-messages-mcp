@@ -88,12 +88,17 @@ struct ChosenFoldersTests {
 
     @Test("A client that leaves is noticed, so its server does not stay behind with an open panel")
     func departure() throws {
-        let pipe = Pipe()
-        let reading = pipe.fileHandleForReading.fileDescriptor
+        var ends: [Int32] = [0, 0]
+        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &ends) == 0)
+        let (reading, client) = (ends[0], ends[1])
+        defer {
+            close(reading)
+            close(client)
+        }
         #expect(!ChosenFolders.isClosed(reading))
-        try pipe.fileHandleForWriting.write(contentsOf: Data("unread".utf8))
+        #expect(write(client, "unread", 6) == 6)
         #expect(!ChosenFolders.isClosed(reading))
-        try pipe.fileHandleForWriting.close()
+        #expect(shutdown(client, SHUT_RDWR) == 0)
         #expect(ChosenFolders.isClosed(reading))
     }
 
